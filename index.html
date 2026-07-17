@@ -1,0 +1,1529 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Focus Timer</title>
+<meta name="description" content="Timer fokus dan counter manual yang cepat, ringan, dan berjalan offline.">
+<meta name="theme-color" content="#F9F8F7" id="metaTheme">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Focus Timer">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%232783DE'/%3E%3Ccircle cx='50' cy='55' r='25' fill='none' stroke='white' stroke-width='8'/%3E%3Cpath d='M50 55 L50 38' stroke='white' stroke-width='8' stroke-linecap='round'/%3E%3Crect x='42' y='14' width='16' height='9' rx='4.5' fill='white'/%3E%3C/svg%3E">
+<script>
+	// Terapkan tema sedini mungkin agar tidak ada kedipan warna saat halaman dibuka.
+	(function () {
+		try {
+			var saved = JSON.parse(localStorage.getItem("focus-timer:v1") || "{}").theme;
+			var theme = saved === "light" || saved === "dark"
+				? saved
+				: (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+			document.documentElement.dataset.theme = theme;
+		} catch (e) {
+			document.documentElement.dataset.theme = "light";
+		}
+	})();
+</script>
+<style>
+	:root {
+		--bg: #F9F8F7;
+		--surface: #FFFFFF;
+		--surface-2: #F0EFED;
+		--text: #2C2C2B;
+		--text-2: #6F6C67;
+		--border: #E6E5E3;
+		--accent: #2783DE;
+		--accent-strong: #1D6FC2;
+		--accent-soft: #E5F2FC;
+		--success: #46A171;
+		--danger: #C94A3F;
+		--ok-soft: #E8F1EC;
+		--ok-text: #2F7A52;
+		--warn-soft: #FBEBDE;
+		--warn-text: #96551D;
+		--no-soft: #FCE9E7;
+		--no-text: #B2483D;
+		--ring-track: #ECEBE9;
+		--shadow: 0 1px 2px rgba(0, 0, 0, .05), 0 4px 12px rgba(0, 0, 0, .04);
+		--focus-ring: 0 0 0 3px rgba(39, 131, 222, .45);
+	}
+
+	:root[data-theme="dark"] {
+		--bg: #191919;
+		--surface: #202020;
+		--surface-2: #2C2C2C;
+		--text: #FFFFFF;
+		--text-2: rgba(255, 255, 255, .65);
+		--border: rgba(255, 255, 255, .16);
+		--accent: #5E9FE8;
+		--accent-strong: #7FB3EE;
+		--accent-soft: rgba(94, 159, 232, .14);
+		--success: #72BC8F;
+		--danger: #E97366;
+		--ok-soft: rgba(114, 188, 143, .14);
+		--ok-text: #8FCCA8;
+		--warn-soft: rgba(222, 146, 85, .14);
+		--warn-text: #E5A876;
+		--no-soft: rgba(233, 115, 102, .14);
+		--no-text: #EE9188;
+		--ring-track: #333333;
+		--shadow: none;
+		--focus-ring: 0 0 0 3px rgba(94, 159, 232, .55);
+	}
+
+	* { box-sizing: border-box; }
+
+	/* Pastikan atribut hidden selalu menang atas display:flex pada .card */
+	[hidden] { display: none !important; }
+
+	html, body { height: 100%; }
+
+	body {
+		margin: 0;
+		font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+		font-size: 16px;
+		line-height: 1.5;
+		color: var(--text);
+		background: var(--bg);
+		-webkit-font-smoothing: antialiased;
+		transition: background-color .25s ease, color .25s ease;
+	}
+
+	.app {
+		max-width: 1020px;
+		margin: 0 auto;
+		padding: 24px clamp(16px, 4vw, 40px) 48px;
+		min-height: 100%;
+		display: flex;
+		flex-direction: column;
+	}
+
+	/* ---------- Header ---------- */
+
+	.app-header {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 16px;
+		padding: 4px 0 24px;
+	}
+
+	.brand {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		font-weight: 700;
+		font-size: 18px;
+		letter-spacing: -0.01em;
+	}
+
+	.brand svg { display: block; border-radius: 8px; }
+
+	.header-actions { display: flex; gap: 8px; }
+
+	.icon-btn {
+		width: 44px;
+		height: 44px;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		border: 1px solid var(--border);
+		border-radius: 10px;
+		background: var(--surface);
+		color: var(--text-2);
+		cursor: pointer;
+		transition: background-color .15s ease, color .15s ease, border-color .15s ease, transform .1s ease;
+	}
+
+	.icon-btn:hover { background: var(--surface-2); color: var(--text); }
+	.icon-btn:active { transform: scale(.96); }
+
+	.icon-btn[aria-pressed="true"] {
+		background: var(--accent-soft);
+		border-color: transparent;
+		color: var(--accent-strong);
+	}
+
+	.icon-btn svg { width: 20px; height: 20px; }
+	.icon-btn .off-slash { display: none; }
+	.icon-btn[aria-pressed="false"] .off-slash { display: block; }
+
+	/* ---------- Layout ---------- */
+
+	.grid {
+		display: grid;
+		grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+		gap: 24px;
+		align-items: stretch;
+	}
+
+	.side-col {
+		display: flex;
+		flex-direction: column;
+		gap: 24px;
+		min-width: 0;
+	}
+
+	@media (max-width: 760px) {
+		.grid { grid-template-columns: minmax(0, 1fr); }
+		.app { padding-bottom: 32px; }
+	}
+
+	.card {
+		background: var(--surface);
+		border: 1px solid var(--border);
+		border-radius: 12px;
+		box-shadow: var(--shadow);
+		padding: clamp(20px, 4vw, 32px);
+		display: flex;
+		flex-direction: column;
+		transition: background-color .25s ease, border-color .25s ease;
+	}
+
+	.card-title {
+		margin: 0 0 4px;
+		font-size: 13px;
+		font-weight: 600;
+		text-transform: uppercase;
+		letter-spacing: .08em;
+		color: var(--text-2);
+	}
+
+	/* ---------- Timer ---------- */
+
+	.timer-card { align-items: center; text-align: center; }
+	.timer-card .card-title { align-self: flex-start; }
+
+	.ring-wrap {
+		position: relative;
+		width: min(280px, 72vw);
+		margin: 20px auto 8px;
+	}
+
+	.ring-wrap svg { display: block; width: 100%; height: auto; }
+
+	.ring-track { stroke: var(--ring-track); }
+
+	.ring-progress {
+		stroke: var(--accent);
+		transition: stroke-dashoffset .25s linear, stroke .25s ease, opacity .2s ease;
+	}
+
+	/* Sembunyikan titik line-cap saat progres masih 0% */
+	.ring-progress[data-empty="true"] { opacity: 0; }
+
+	.timer-card.is-done .ring-progress { stroke: var(--success); }
+
+	.ring-center {
+		position: absolute;
+		inset: 0;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: 2px;
+	}
+
+	.time-display {
+		font-size: clamp(48px, 12vw, 64px);
+		font-weight: 700;
+		letter-spacing: -0.02em;
+		line-height: 1.05;
+		font-variant-numeric: tabular-nums;
+	}
+
+	.timer-status {
+		font-size: 14px;
+		color: var(--text-2);
+		min-height: 21px;
+	}
+
+	.timer-card.is-done .timer-status { color: var(--success); font-weight: 600; }
+
+	@keyframes done-pulse {
+		0%, 100% { transform: scale(1); }
+		50% { transform: scale(1.03); }
+	}
+
+	.timer-card.is-done .ring-wrap { animation: done-pulse 1s ease-in-out 3; }
+
+	/* ---------- Presets ---------- */
+
+	.presets {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		align-items: center;
+		gap: 8px;
+		margin-top: 20px;
+	}
+
+	.chip {
+		min-width: 60px;
+		height: 44px;
+		padding: 0 14px;
+		border: 1px solid var(--border);
+		border-radius: 10px;
+		background: var(--surface);
+		color: var(--text-2);
+		font-size: 15px;
+		font-weight: 500;
+		font-family: inherit;
+		cursor: pointer;
+		transition: background-color .15s ease, color .15s ease, border-color .15s ease, transform .1s ease;
+	}
+
+	.chip:hover { background: var(--surface-2); color: var(--text); }
+	.chip:active { transform: scale(.97); }
+
+	.chip[aria-pressed="true"] {
+		background: var(--accent-soft);
+		border-color: var(--accent);
+		color: var(--accent-strong);
+		font-weight: 600;
+	}
+
+	.custom-minutes {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		margin-left: 4px;
+		color: var(--text-2);
+		font-size: 14px;
+	}
+
+	.custom-minutes input {
+		width: 72px;
+		height: 44px;
+		padding: 0 12px;
+		border: 1px solid var(--border);
+		border-radius: 10px;
+		background: var(--surface);
+		color: var(--text);
+		font-size: 16px;
+		font-family: inherit;
+		font-variant-numeric: tabular-nums;
+		text-align: center;
+		transition: border-color .15s ease, opacity .15s ease;
+	}
+
+	.presets[data-disabled="true"] .chip,
+	.presets[data-disabled="true"] .custom-minutes { opacity: .45; pointer-events: none; }
+
+	/* ---------- Controls ---------- */
+
+	.controls {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		gap: 12px;
+		margin-top: 24px;
+		width: 100%;
+	}
+
+	.btn {
+		min-height: 48px;
+		padding: 0 24px;
+		border-radius: 10px;
+		border: 1px solid transparent;
+		font-size: 16px;
+		font-weight: 600;
+		font-family: inherit;
+		cursor: pointer;
+		transition: background-color .15s ease, color .15s ease, border-color .15s ease, transform .1s ease, opacity .15s ease;
+	}
+
+	.btn:active { transform: scale(.97); }
+	.btn:disabled { opacity: .45; cursor: default; }
+	.btn:disabled:active { transform: none; }
+
+	.btn-primary { background: var(--accent); color: #fff; min-width: 132px; }
+	.btn-primary:hover { background: var(--accent-strong); }
+	:root[data-theme="dark"] .btn-primary { color: #10233A; }
+
+	.btn-ghost {
+		background: var(--surface);
+		border-color: var(--border);
+		color: var(--text-2);
+	}
+
+	.btn-ghost:hover:not(:disabled) { background: var(--surface-2); color: var(--text); }
+
+	.btn-danger {
+		background: var(--surface);
+		border-color: var(--danger);
+		color: var(--danger);
+	}
+
+	.btn-danger:hover:not(:disabled) { background: var(--no-soft); }
+
+	.btn-sm { min-height: 40px; padding: 0 14px; font-size: 14px; }
+
+	.shortcut-hint {
+		margin: 24px 0 0;
+		font-size: 13px;
+		color: var(--text-2);
+	}
+
+	.shortcut-hint kbd {
+		display: inline-block;
+		padding: 1px 7px;
+		border: 1px solid var(--border);
+		border-bottom-width: 2px;
+		border-radius: 6px;
+		background: var(--surface-2);
+		font-family: inherit;
+		font-size: 12px;
+		color: var(--text);
+	}
+
+	@media (max-width: 760px) {
+		.shortcut-hint { display: none; } /* Shortcut keyboard tidak relevan di layar sentuh */
+	}
+
+	/* ---------- Counter ---------- */
+
+	.counter-card { text-align: center; }
+	.counter-card .card-title { align-self: flex-start; }
+
+	.counter-value {
+		width: 100%;
+		max-width: 220px;
+		margin: 8px auto 0;
+		padding: 4px 12px;
+		border: 1px solid transparent;
+		border-radius: 12px;
+		background: transparent;
+		color: var(--text);
+		font-size: clamp(44px, 10vw, 56px);
+		font-weight: 700;
+		font-family: inherit;
+		font-variant-numeric: tabular-nums;
+		text-align: center;
+		transition: border-color .15s ease, background-color .15s ease, transform .15s ease;
+	}
+
+	.counter-value:hover { border-color: var(--border); }
+	.counter-value.bump { transform: scale(1.06); }
+
+	.counter-help { margin: 0 0 16px; font-size: 13px; color: var(--text-2); }
+
+	.counter-buttons {
+		display: flex;
+		justify-content: center;
+		gap: 12px;
+	}
+
+	.counter-btn {
+		width: 64px;
+		height: 52px;
+		border: 1px solid var(--border);
+		border-radius: 10px;
+		background: var(--surface);
+		color: var(--text);
+		font-size: 22px;
+		font-weight: 600;
+		font-family: inherit;
+		cursor: pointer;
+		transition: background-color .15s ease, border-color .15s ease, transform .1s ease;
+	}
+
+	.counter-btn:hover { background: var(--surface-2); }
+	.counter-btn:active { transform: scale(.95); }
+
+	.counter-reset { margin: 16px auto 0; }
+
+	/* ---------- Alarm ---------- */
+
+	.alarm-row { margin-top: 16px; }
+
+	.alarm-label {
+		display: block;
+		font-size: 13px;
+		color: var(--text-2);
+		margin-bottom: 8px;
+	}
+
+	.alarm-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+
+	.volume-row {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+	}
+
+	.volume-row input[type="range"] {
+		flex: 1;
+		min-width: 0;
+		height: 32px;
+		margin: 0;
+		accent-color: var(--accent);
+		cursor: pointer;
+	}
+
+	.volume-value {
+		min-width: 44px;
+		text-align: right;
+		font-size: 14px;
+		font-variant-numeric: tabular-nums;
+		color: var(--text-2);
+	}
+
+	.alarm-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+
+	/* ---------- Developer Mode ---------- */
+
+	.dev-card { grid-column: 1 / -1; border-style: dashed; }
+
+	.dev-head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+	}
+
+	.dev-grid {
+		display: grid;
+		grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+		gap: 24px 32px;
+		margin-top: 16px;
+	}
+
+	@media (max-width: 760px) {
+		.dev-grid { grid-template-columns: minmax(0, 1fr); }
+	}
+
+	.dev-subtitle {
+		margin: 0 0 12px;
+		font-size: 14px;
+		font-weight: 600;
+		color: var(--text);
+	}
+
+	.dev-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+
+	.caps-list {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+	}
+
+	.caps-list li {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+		font-size: 14px;
+		color: var(--text-2);
+		padding: 4px 0;
+	}
+
+	.badge {
+		padding: 2px 10px;
+		border-radius: 999px;
+		font-size: 12px;
+		font-weight: 600;
+		white-space: nowrap;
+	}
+
+	.badge.ok { background: var(--ok-soft); color: var(--ok-text); }
+	.badge.warn { background: var(--warn-soft); color: var(--warn-text); }
+	.badge.no { background: var(--no-soft); color: var(--no-text); }
+
+	/* ---------- Toast ---------- */
+
+	.toast {
+		position: fixed;
+		left: 50%;
+		bottom: 24px;
+		transform: translate(-50%, 16px);
+		max-width: min(480px, calc(100vw - 32px));
+		padding: 12px 18px;
+		border: 1px solid var(--border);
+		border-radius: 10px;
+		background: var(--surface);
+		color: var(--text);
+		font-size: 14px;
+		line-height: 1.45;
+		box-shadow: 0 4px 16px rgba(0, 0, 0, .12);
+		opacity: 0;
+		pointer-events: none;
+		transition: opacity .2s ease, transform .2s ease;
+		z-index: 10;
+	}
+
+	.toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+	/* ---------- Fokus & aksesibilitas ---------- */
+
+	:is(button, input):focus-visible {
+		outline: none;
+		box-shadow: var(--focus-ring);
+	}
+
+	.visually-hidden {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		margin: -1px;
+		padding: 0;
+		overflow: hidden;
+		clip: rect(0 0 0 0);
+		white-space: nowrap;
+		border: 0;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		*, *::before, *::after {
+			animation-duration: .01ms !important;
+			animation-iteration-count: 1 !important;
+			transition-duration: .01ms !important;
+		}
+	}
+
+	/* Hilangkan spinner bawaan agar input angka terlihat bersih */
+	input[type="number"]::-webkit-outer-spin-button,
+	input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+	input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
+</style>
+</head>
+<body>
+<div class="app">
+	<header class="app-header">
+		<div class="brand">
+			<svg width="28" height="28" viewBox="0 0 100 100" aria-hidden="true">
+				<rect width="100" height="100" rx="22" fill="#2783DE"/>
+				<circle cx="50" cy="55" r="25" fill="none" stroke="#fff" stroke-width="8"/>
+				<path d="M50 55 L50 38" stroke="#fff" stroke-width="8" stroke-linecap="round"/>
+				<rect x="42" y="14" width="16" height="9" rx="4.5" fill="#fff"/>
+			</svg>
+			<span>Focus Timer</span>
+		</div>
+		<div class="header-actions">
+			<button type="button" class="icon-btn" id="soundToggle" aria-pressed="true" aria-label="Suara alarm" title="Suara alarm">
+				<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+					<path d="M11 5 6 9H3v6h3l5 4V5z" fill="currentColor" stroke="none"/>
+					<path d="M15.5 8.5a5 5 0 0 1 0 7"/>
+					<path d="M18.5 5.5a9.5 9.5 0 0 1 0 13"/>
+					<line class="off-slash" x1="3" y1="3" x2="21" y2="21"/>
+				</svg>
+			</button>
+			<button type="button" class="icon-btn" id="notifyToggle" aria-pressed="false" aria-label="Notifikasi browser" title="Notifikasi browser">
+				<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+					<path d="M18 9a6 6 0 1 0-12 0c0 6-2.5 7-2.5 7h17S18 15 18 9z"/>
+					<path d="M10 20a2.2 2.2 0 0 0 4 0"/>
+					<line class="off-slash" x1="3" y1="3" x2="21" y2="21"/>
+				</svg>
+			</button>
+			<button type="button" class="icon-btn" id="devToggle" aria-pressed="false" aria-label="Developer Mode" title="Developer Mode (D)">
+				<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+					<path d="M8 7 3.5 12 8 17"/>
+					<path d="M16 7l4.5 5L16 17"/>
+				</svg>
+			</button>
+			<button type="button" class="icon-btn" id="themeToggle" aria-pressed="false" aria-label="Ganti tema terang atau gelap" title="Ganti tema">
+				<svg id="iconSun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+					<circle cx="12" cy="12" r="4.5"/>
+					<path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5 5l1.8 1.8M17.2 17.2 19 19M19 5l-1.8 1.8M6.8 17.2 5 19"/>
+				</svg>
+				<svg id="iconMoon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:none">
+					<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/>
+				</svg>
+			</button>
+		</div>
+	</header>
+
+	<main class="grid">
+		<!-- ========== TIMER ========== -->
+		<section class="card timer-card" id="timerCard" aria-labelledby="timerTitle">
+			<h2 class="card-title" id="timerTitle">Timer</h2>
+
+			<div class="ring-wrap">
+				<svg viewBox="0 0 100 100" aria-hidden="true">
+					<circle class="ring-track" cx="50" cy="50" r="45" fill="none" stroke-width="5"/>
+					<circle class="ring-progress" id="ringProgress" cx="50" cy="50" r="45" fill="none"
+						stroke-width="5" stroke-linecap="round" pathLength="1"
+						stroke-dasharray="1" stroke-dashoffset="1" transform="rotate(-90 50 50)" data-empty="true"/>
+				</svg>
+				<div class="ring-center">
+					<div class="time-display" id="timeDisplay" role="timer" aria-live="off">15:00</div>
+					<div class="timer-status" id="timerStatus">Siap untuk fokus</div>
+				</div>
+			</div>
+
+			<div class="presets" id="presets" role="group" aria-label="Pilihan durasi">
+				<button type="button" class="chip" data-preset="1" aria-pressed="false">1 mnt</button>
+				<button type="button" class="chip" data-preset="5" aria-pressed="false">5 mnt</button>
+				<button type="button" class="chip" data-preset="15" aria-pressed="true">15 mnt</button>
+				<label class="custom-minutes">
+					<span class="visually-hidden">Durasi custom dalam menit</span>
+					<input type="number" id="customMinutes" min="1" max="180" step="1" value="15" inputmode="numeric" aria-label="Durasi custom dalam menit">
+					<span aria-hidden="true">menit</span>
+				</label>
+			</div>
+
+			<div class="controls">
+				<button type="button" class="btn btn-primary" id="primaryBtn">Mulai</button>
+				<button type="button" class="btn btn-ghost" id="resetBtn">Reset</button>
+				<button type="button" class="btn btn-danger" id="stopAlarmBtn" hidden>Hentikan Alarm</button>
+			</div>
+
+			<p class="shortcut-hint">
+				<kbd>Space</kbd> mulai / jeda &nbsp;·&nbsp; <kbd>R</kbd> reset &nbsp;·&nbsp; <kbd>↑</kbd> <kbd>↓</kbd> counter &nbsp;·&nbsp; <kbd>D</kbd> dev mode
+			</p>
+		</section>
+
+		<div class="side-col">
+			<!-- ========== COUNTER ========== -->
+			<section class="card counter-card" aria-labelledby="counterTitle">
+				<h2 class="card-title" id="counterTitle">Counter</h2>
+				<input type="text" class="counter-value" id="counterValue" value="0" inputmode="numeric" aria-label="Nilai counter, bisa diubah manual">
+				<p class="counter-help">Ketuk angka untuk mengubah manual</p>
+				<div class="counter-buttons">
+					<button type="button" class="counter-btn" id="counterDec" aria-label="Kurangi satu">−1</button>
+					<button type="button" class="counter-btn" id="counterInc" aria-label="Tambah satu">+1</button>
+				</div>
+				<button type="button" class="btn btn-ghost btn-sm counter-reset" id="counterReset">Reset</button>
+			</section>
+
+			<!-- ========== ALARM ========== -->
+			<section class="card alarm-card" aria-labelledby="alarmTitle">
+				<h2 class="card-title" id="alarmTitle">Alarm</h2>
+
+				<div class="alarm-row">
+					<span class="alarm-label" id="alarmDurLabel">Durasi bunyi</span>
+					<div class="alarm-chips" role="group" aria-labelledby="alarmDurLabel">
+						<button type="button" class="chip" data-alarm="5" aria-pressed="false">5 dtk</button>
+						<button type="button" class="chip" data-alarm="10" aria-pressed="true">10 dtk</button>
+						<button type="button" class="chip" data-alarm="forever" aria-pressed="false">Sampai dihentikan</button>
+					</div>
+				</div>
+
+				<div class="alarm-row">
+					<label class="alarm-label" for="volumeSlider">Volume</label>
+					<div class="volume-row">
+						<input type="range" id="volumeSlider" min="0" max="100" step="5" value="80">
+						<span class="volume-value" id="volumeValue">80%</span>
+					</div>
+				</div>
+
+				<div class="alarm-buttons">
+					<button type="button" class="btn btn-ghost btn-sm" id="testSoundBtn">Tes Suara</button>
+					<button type="button" class="btn btn-danger btn-sm" id="stopAlarmBtn2" disabled>Hentikan Alarm</button>
+				</div>
+			</section>
+		</div>
+
+		<!-- ========== DEVELOPER MODE ========== -->
+		<section class="card dev-card" id="devPanel" hidden aria-labelledby="devTitle">
+			<div class="dev-head">
+				<h2 class="card-title" id="devTitle">Developer Mode</h2>
+				<button type="button" class="btn btn-ghost btn-sm" id="devClose">Tutup</button>
+			</div>
+			<div class="dev-grid">
+				<div>
+					<h3 class="dev-subtitle">Uji cepat</h3>
+					<div class="dev-buttons">
+						<button type="button" class="btn btn-ghost btn-sm" id="devTimer1">Timer 1 detik</button>
+						<button type="button" class="btn btn-ghost btn-sm" id="devTimer3">Timer 3 detik</button>
+						<button type="button" class="btn btn-ghost btn-sm" id="devForceDone">Paksa selesai</button>
+						<button type="button" class="btn btn-ghost btn-sm" id="devTestSound">Tes suara</button>
+						<button type="button" class="btn btn-ghost btn-sm" id="devTestVibrate">Tes getaran</button>
+						<button type="button" class="btn btn-ghost btn-sm" id="devTestNotify">Tes notifikasi</button>
+						<button type="button" class="btn btn-danger btn-sm" id="devStopAlarm">Hentikan alarm</button>
+						<button type="button" class="btn btn-danger btn-sm" id="devResetSettings">Reset pengaturan</button>
+					</div>
+				</div>
+				<div>
+					<h3 class="dev-subtitle">Device Capabilities</h3>
+					<ul class="caps-list" id="capsList"></ul>
+				</div>
+			</div>
+		</section>
+	</main>
+</div>
+
+<div class="toast" id="toast" role="status"></div>
+<div class="visually-hidden" aria-live="polite" id="announcer"></div>
+
+<script>
+"use strict";
+
+/* =====================================================
+   Persistensi — satu key localStorage berisi seluruh state
+   ===================================================== */
+const STORAGE_KEY = "focus-timer:v1";
+
+const defaults = {
+	minutes: 15,           // durasi terakhir (menit)
+	preset: "15",          // "1" | "5" | "15" | "custom"
+	counter: 0,            // nilai counter
+	theme: null,           // null = ikuti sistem, "light" | "dark"
+	sound: true,           // suara alarm
+	notify: false,         // notifikasi browser
+	alarmDuration: "10",   // "5" | "10" | "forever"
+	volume: 0.8,           // 0..1
+};
+
+function loadState() {
+	try {
+		return { ...defaults, ...JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}") };
+	} catch (e) {
+		return { ...defaults };
+	}
+}
+
+function saveState() {
+	try {
+		localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+	} catch (e) {
+		/* localStorage bisa tidak tersedia (mis. mode privat) — abaikan */
+	}
+}
+
+const state = loadState();
+
+/* =====================================================
+   Referensi elemen
+   ===================================================== */
+const $ = (id) => document.getElementById(id);
+
+const timerCard = $("timerCard");
+const timeDisplay = $("timeDisplay");
+const timerStatus = $("timerStatus");
+const ringProgress = $("ringProgress");
+const presetsEl = $("presets");
+const presetChips = [...presetsEl.querySelectorAll(".chip")];
+const customMinutes = $("customMinutes");
+const primaryBtn = $("primaryBtn");
+const resetBtn = $("resetBtn");
+const stopAlarmBtn = $("stopAlarmBtn");
+const stopAlarmBtn2 = $("stopAlarmBtn2");
+const counterValue = $("counterValue");
+const soundToggle = $("soundToggle");
+const notifyToggle = $("notifyToggle");
+const themeToggle = $("themeToggle");
+const devToggle = $("devToggle");
+const devPanel = $("devPanel");
+const alarmChips = [...document.querySelectorAll("[data-alarm]")];
+const volumeSlider = $("volumeSlider");
+const volumeValue = $("volumeValue");
+const capsList = $("capsList");
+const announcer = $("announcer");
+const toastEl = $("toast");
+const metaTheme = $("metaTheme");
+
+/* =====================================================
+   Deteksi kemampuan perangkat (progressive enhancement)
+   ===================================================== */
+const AudioCtx = window.AudioContext || window.webkitAudioContext;
+const caps = {
+	secure: () => window.isSecureContext === true,
+	insecureFile: () => location.protocol === "file:" || !window.isSecureContext,
+	notification: () => "Notification" in window,
+	notifPermission: () => ("Notification" in window ? Notification.permission : null),
+	vibration: () => typeof navigator.vibrate === "function",
+	audio: () => Boolean(AudioCtx),
+	wakeLock: () => "wakeLock" in navigator,
+};
+
+let pwaInstallable = false;
+window.addEventListener("beforeinstallprompt", () => {
+	pwaInstallable = true;
+	renderCaps();
+});
+
+/* =====================================================
+   Feedback — toast + aria-live
+   ===================================================== */
+let toastTimer = null;
+
+function announce(message) {
+	announcer.textContent = "";
+	// Timeout kecil agar screen reader selalu membacakan pesan baru.
+	setTimeout(() => { announcer.textContent = message; }, 30);
+}
+
+function toast(message) {
+	toastEl.textContent = message;
+	toastEl.classList.add("show");
+	clearTimeout(toastTimer);
+	toastTimer = setTimeout(() => toastEl.classList.remove("show"), 4500);
+	announce(message);
+}
+
+/* =====================================================
+   Timer — perhitungan berbasis timestamp agar akurat
+   ===================================================== */
+let phase = "idle";       // "idle" | "running" | "paused" | "done"
+let totalMs = state.minutes * 60000;
+let remainingMs = totalMs;
+let endAt = 0;            // timestamp target saat running
+let tickId = null;
+
+function formatTime(ms) {
+	const totalSec = Math.max(0, Math.ceil(ms / 1000));
+	const m = Math.floor(totalSec / 60);
+	const s = totalSec % 60;
+	return String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0");
+}
+
+function renderTimer() {
+	timeDisplay.textContent = formatTime(remainingMs);
+	const progress = totalMs > 0 ? 1 - remainingMs / totalMs : 0;
+	ringProgress.style.strokeDashoffset = String(Math.min(1, Math.max(0, 1 - progress)));
+	ringProgress.dataset.empty = String(progress <= 0);
+
+	if (phase === "running") {
+		document.title = formatTime(remainingMs) + " · Focus Timer";
+	} else if (phase === "done") {
+		document.title = "Selesai · Focus Timer";
+	} else {
+		document.title = "Focus Timer";
+	}
+}
+
+function setPhase(next) {
+	phase = next;
+	timerCard.classList.toggle("is-done", phase === "done");
+	presetsEl.dataset.disabled = String(phase === "running" || phase === "paused");
+
+	const labels = { idle: "Mulai", running: "Jeda", paused: "Lanjut", done: "Mulai Lagi" };
+	primaryBtn.textContent = labels[phase];
+
+	const statuses = {
+		idle: "Siap untuk fokus",
+		running: "Sedang berjalan",
+		paused: "Dijeda",
+		done: "Selesai — kerja bagus!",
+	};
+	timerStatus.textContent = statuses[phase];
+	renderTimer();
+}
+
+function startTicking() {
+	stopTicking();
+	tickId = setInterval(tick, 200);
+}
+
+function stopTicking() {
+	if (tickId !== null) {
+		clearInterval(tickId);
+		tickId = null;
+	}
+}
+
+function tick() {
+	remainingMs = endAt - Date.now();
+	if (remainingMs <= 0) {
+		finishTimer();
+		return;
+	}
+	renderTimer();
+}
+
+function finishTimer() {
+	remainingMs = 0;
+	stopTicking();
+	releaseWakeLock();
+	setPhase("done");
+	celebrate();
+}
+
+function startWithDuration(ms) {
+	stopAlarm();
+	totalMs = ms;
+	remainingMs = ms;
+	endAt = Date.now() + ms;
+	setPhase("running");
+	startTicking();
+	acquireWakeLock();
+	unlockAudio();
+}
+
+function startTimer() {
+	startWithDuration(state.minutes * 60000);
+}
+
+function pauseTimer() {
+	remainingMs = Math.max(0, endAt - Date.now());
+	stopTicking();
+	releaseWakeLock();
+	setPhase("paused");
+}
+
+function resumeTimer() {
+	endAt = Date.now() + remainingMs;
+	setPhase("running");
+	startTicking();
+	acquireWakeLock();
+}
+
+function resetTimer() {
+	stopTicking();
+	stopAlarm();
+	releaseWakeLock();
+	totalMs = state.minutes * 60000;
+	remainingMs = totalMs;
+	setPhase("idle");
+}
+
+function primaryAction() {
+	if (phase === "idle" || phase === "done") startTimer();
+	else if (phase === "running") pauseTimer();
+	else if (phase === "paused") resumeTimer();
+}
+
+primaryBtn.addEventListener("click", primaryAction);
+resetBtn.addEventListener("click", resetTimer);
+stopAlarmBtn.addEventListener("click", () => stopAlarm());
+stopAlarmBtn2.addEventListener("click", () => stopAlarm());
+
+/* =====================================================
+   Wake Lock — layar tetap menyala selama timer berjalan.
+   Opsional: aplikasi tetap normal jika API tidak tersedia.
+   ===================================================== */
+let wakeLock = null;
+
+async function acquireWakeLock() {
+	if (!caps.wakeLock() || document.visibilityState !== "visible") return;
+	try {
+		wakeLock = await navigator.wakeLock.request("screen");
+		wakeLock.addEventListener("release", () => { wakeLock = null; });
+	} catch (e) {
+		wakeLock = null; // mis. ditolak karena battery saver — abaikan
+	}
+}
+
+function releaseWakeLock() {
+	if (wakeLock) {
+		try { wakeLock.release(); } catch (e) { /* abaikan */ }
+		wakeLock = null;
+	}
+}
+
+document.addEventListener("visibilitychange", () => {
+	if (document.visibilityState === "visible" && phase === "running") acquireWakeLock();
+});
+
+/* =====================================================
+   Preset & durasi custom
+   ===================================================== */
+function clampMinutes(value) {
+	const n = Math.round(Number(value));
+	if (!Number.isFinite(n)) return state.minutes;
+	return Math.min(180, Math.max(1, n));
+}
+
+function renderPresets() {
+	presetChips.forEach((chip) => {
+		chip.setAttribute("aria-pressed", String(chip.dataset.preset === state.preset));
+	});
+	customMinutes.value = String(state.minutes);
+}
+
+function applyDuration(minutes, preset) {
+	state.minutes = minutes;
+	state.preset = preset;
+	saveState();
+	renderPresets();
+	if (phase === "idle" || phase === "done") resetTimer();
+}
+
+presetChips.forEach((chip) => {
+	chip.addEventListener("click", () => {
+		applyDuration(Number(chip.dataset.preset), chip.dataset.preset);
+	});
+});
+
+customMinutes.addEventListener("change", () => {
+	const minutes = clampMinutes(customMinutes.value);
+	const matching = ["1", "5", "15"].includes(String(minutes)) ? String(minutes) : "custom";
+	applyDuration(minutes, matching);
+});
+
+/* =====================================================
+   Mesin alarm — Web Audio dengan pola bip berulang.
+   Prioritas: 1) suara, 2) getaran, 3) notifikasi.
+   ===================================================== */
+let audioCtx = null;
+const alarm = { active: false, intervalId: null, timeoutId: null, beatIndex: 0 };
+
+function unlockAudio() {
+	// Dipanggil dari gesture pengguna agar autoplay policy tidak memblokir suara.
+	if (!caps.audio()) return false;
+	try {
+		if (!audioCtx) audioCtx = new AudioCtx();
+		if (audioCtx.state === "suspended") audioCtx.resume();
+		return true;
+	} catch (e) {
+		return false;
+	}
+}
+
+function beep(freq, duration, when) {
+	// Dua osilator (nada dasar + oktaf) supaya alarm tegas dan mudah terdengar.
+	const t = when !== undefined ? when : audioCtx.currentTime;
+	const volume = Math.max(0, Math.min(1, state.volume));
+	if (volume === 0) return;
+
+	const gain = audioCtx.createGain();
+	gain.gain.setValueAtTime(0.0001, t);
+	gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, 0.55 * volume), t + 0.02);
+	gain.gain.setValueAtTime(Math.max(0.0002, 0.55 * volume), t + duration - 0.06);
+	gain.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+	gain.connect(audioCtx.destination);
+
+	const osc1 = audioCtx.createOscillator();
+	osc1.type = "square";
+	osc1.frequency.setValueAtTime(freq, t);
+
+	const oscGain1 = audioCtx.createGain();
+	oscGain1.gain.value = 0.8;
+	osc1.connect(oscGain1).connect(gain);
+
+	const osc2 = audioCtx.createOscillator();
+	osc2.type = "sine";
+	osc2.frequency.setValueAtTime(freq * 2, t);
+
+	const oscGain2 = audioCtx.createGain();
+	oscGain2.gain.value = 0.35;
+	osc2.connect(oscGain2).connect(gain);
+
+	osc1.start(t); osc1.stop(t + duration + 0.02);
+	osc2.start(t); osc2.stop(t + duration + 0.02);
+}
+
+function alarmBeat() {
+	// Satu "ketukan" alarm: bip dua nada bergantian + getaran.
+	if (state.sound && caps.audio() && unlockAudio()) {
+		beep(alarm.beatIndex % 2 === 0 ? 1046 : 880, 0.28);
+	}
+	if (caps.vibration() && alarm.beatIndex % 2 === 0) {
+		navigator.vibrate([220, 120, 220]);
+	}
+	alarm.beatIndex++;
+}
+
+function startAlarm() {
+	stopAlarm();
+	alarm.active = true;
+	alarm.beatIndex = 0;
+	alarmBeat();
+	alarm.intervalId = setInterval(alarmBeat, 550);
+
+	if (state.alarmDuration !== "forever") {
+		const seconds = Number(state.alarmDuration) || 10;
+		alarm.timeoutId = setTimeout(() => stopAlarm(), seconds * 1000);
+	}
+	renderAlarmUI();
+}
+
+function stopAlarm() {
+	if (alarm.intervalId !== null) { clearInterval(alarm.intervalId); alarm.intervalId = null; }
+	if (alarm.timeoutId !== null) { clearTimeout(alarm.timeoutId); alarm.timeoutId = null; }
+	if (caps.vibration()) navigator.vibrate(0);
+	if (alarm.active) {
+		alarm.active = false;
+		renderAlarmUI();
+	}
+}
+
+function renderAlarmUI() {
+	stopAlarmBtn.hidden = !alarm.active;
+	stopAlarmBtn2.disabled = !alarm.active;
+	if (phase === "done") {
+		timerStatus.textContent = alarm.active ? "Selesai — alarm berbunyi" : "Selesai — kerja bagus!";
+	}
+}
+
+function celebrate() {
+	announce("Waktu selesai");
+	startAlarm(); // menangani suara (prioritas 1) dan getaran (prioritas 2)
+
+	// Notifikasi adalah pelengkap (prioritas 3) — kegagalan tidak mengganggu alarm.
+	if (state.notify && caps.notification() && Notification.permission === "granted") {
+		try {
+			new Notification("Focus Timer", {
+				body: "Waktu fokus selesai. Kerja bagus!",
+				tag: "focus-timer-done",
+			});
+		} catch (e) {
+			/* abaikan jika platform tidak mendukung constructor Notification */
+		}
+	}
+}
+
+/* ---------- Pengaturan alarm ---------- */
+
+function renderAlarmSettings() {
+	alarmChips.forEach((chip) => {
+		chip.setAttribute("aria-pressed", String(chip.dataset.alarm === state.alarmDuration));
+	});
+	const percent = Math.round(state.volume * 100);
+	volumeSlider.value = String(percent);
+	volumeValue.textContent = percent + "%";
+}
+
+alarmChips.forEach((chip) => {
+	chip.addEventListener("click", () => {
+		state.alarmDuration = chip.dataset.alarm;
+		saveState();
+		renderAlarmSettings();
+	});
+});
+
+volumeSlider.addEventListener("input", () => {
+	state.volume = Number(volumeSlider.value) / 100;
+	volumeValue.textContent = volumeSlider.value + "%";
+	saveState();
+});
+
+function testSound() {
+	if (!caps.audio()) {
+		toast("Browser ini tidak mendukung Web Audio API.");
+		return;
+	}
+	if (!unlockAudio()) {
+		toast("Audio tidak bisa dimulai di environment ini.");
+		return;
+	}
+	if (state.volume === 0) {
+		toast("Volume sedang 0% — naikkan volume untuk mendengar alarm.");
+		return;
+	}
+	const t = audioCtx.currentTime;
+	beep(1046, 0.28, t);
+	beep(880, 0.28, t + 0.4);
+	toast("Suara alarm diputar pada volume " + Math.round(state.volume * 100) + "%.");
+}
+
+$("testSoundBtn").addEventListener("click", testSound);
+
+/* =====================================================
+   Counter — mandiri, tidak terhubung dengan timer
+   ===================================================== */
+function renderCounter() {
+	counterValue.value = String(state.counter);
+}
+
+function bumpCounter(delta) {
+	state.counter += delta;
+	saveState();
+	renderCounter();
+	counterValue.classList.remove("bump");
+	// Paksa reflow supaya animasi bisa diputar ulang berturut-turut.
+	void counterValue.offsetWidth;
+	counterValue.classList.add("bump");
+}
+
+$("counterInc").addEventListener("click", () => bumpCounter(1));
+$("counterDec").addEventListener("click", () => bumpCounter(-1));
+$("counterReset").addEventListener("click", () => {
+	state.counter = 0;
+	saveState();
+	renderCounter();
+});
+
+counterValue.addEventListener("change", () => {
+	const n = parseInt(counterValue.value, 10);
+	state.counter = Number.isFinite(n) ? n : state.counter;
+	saveState();
+	renderCounter();
+});
+
+counterValue.addEventListener("keydown", (e) => {
+	if (e.key === "Enter") counterValue.blur();
+});
+
+/* =====================================================
+   Tema — ikuti sistem sampai pengguna memilih sendiri
+   ===================================================== */
+const darkQuery = matchMedia("(prefers-color-scheme: dark)");
+
+function currentTheme() {
+	return state.theme || (darkQuery.matches ? "dark" : "light");
+}
+
+function renderTheme() {
+	const theme = currentTheme();
+	document.documentElement.dataset.theme = theme;
+	metaTheme.content = theme === "dark" ? "#191919" : "#F9F8F7";
+	themeToggle.setAttribute("aria-pressed", String(theme === "dark"));
+	$("iconSun").style.display = theme === "dark" ? "none" : "block";
+	$("iconMoon").style.display = theme === "dark" ? "block" : "none";
+}
+
+themeToggle.addEventListener("click", () => {
+	state.theme = currentTheme() === "dark" ? "light" : "dark";
+	saveState();
+	renderTheme();
+});
+
+// Jika pengguna belum memilih tema, tetap ikuti perubahan preferensi sistem.
+darkQuery.addEventListener("change", () => {
+	if (!state.theme) renderTheme();
+});
+
+/* =====================================================
+   Pengaturan suara & notifikasi — selalu beri feedback
+   ===================================================== */
+const INSECURE_MESSAGE =
+	"Notifications require HTTPS and may not work when opening this file directly.";
+const DENIED_MESSAGE =
+	"Izin notifikasi diblokir oleh browser. Buka ikon gembok / pengaturan situs di address bar, " +
+	"izinkan Notifikasi, lalu coba lagi.";
+
+function renderToggles() {
+	soundToggle.setAttribute("aria-pressed", String(state.sound));
+	notifyToggle.setAttribute("aria-pressed", String(state.notify));
+}
+
+soundToggle.addEventListener("click", () => {
+	state.sound = !state.sound;
+	saveState();
+	renderToggles();
+	toast(state.sound ? "Suara alarm diaktifkan." : "Suara alarm dimatikan.");
+});
+
+async function requestNotifyPermission() {
+	// Mengembalikan "granted" | "denied" | "default" | "unsupported" | "error".
+	if (!caps.notification()) return "unsupported";
+	if (Notification.permission !== "default") return Notification.permission;
+	try {
+		return await Notification.requestPermission();
+	} catch (e) {
+		return "error";
+	}
+}
+
+notifyToggle.addEventListener("click", async () => {
+	if (!caps.notification()) {
+		toast("Browser ini tidak mendukung Notification API, jadi notifikasi tidak tersedia. Alarm suara dan getaran tetap berfungsi.");
+		return;
+	}
+
+	if (state.notify) {
+		state.notify = false;
+		saveState();
+		renderToggles();
+		toast("Notifikasi dimatikan.");
+		return;
+	}
+
+	if (caps.insecureFile()) {
+		toast(INSECURE_MESSAGE);
+	}
+
+	const permission = await requestNotifyPermission();
+	if (permission === "granted") {
+		state.notify = true;
+		saveState();
+		renderToggles();
+		if (!caps.insecureFile()) toast("Notifikasi diaktifkan.");
+	} else if (permission === "denied") {
+		toast(DENIED_MESSAGE);
+	} else if (!caps.insecureFile()) {
+		toast("Izin notifikasi belum diberikan.");
+	}
+	renderCaps();
+});
+
+/* =====================================================
+   Developer Mode
+   ===================================================== */
+function setDevMode(show) {
+	devPanel.hidden = !show;
+	devToggle.setAttribute("aria-pressed", String(show));
+	if (show) renderCaps();
+}
+
+function toggleDevMode() {
+	setDevMode(devPanel.hidden);
+}
+
+devToggle.addEventListener("click", toggleDevMode);
+$("devClose").addEventListener("click", () => setDevMode(false));
+
+$("devTimer1").addEventListener("click", () => startWithDuration(1000));
+$("devTimer3").addEventListener("click", () => startWithDuration(3000));
+
+$("devForceDone").addEventListener("click", () => {
+	unlockAudio(); // gesture pengguna — pastikan audio siap sebelum alarm
+	if (totalMs <= 0) totalMs = 1000;
+	finishTimer();
+});
+
+$("devTestSound").addEventListener("click", testSound);
+
+$("devTestVibrate").addEventListener("click", () => {
+	if (!caps.vibration()) {
+		toast("Perangkat atau browser ini tidak mendukung Vibration API (umumnya hanya Android).");
+		return;
+	}
+	navigator.vibrate([200, 100, 200]);
+	toast("Pola getaran dikirim ke perangkat.");
+});
+
+$("devTestNotify").addEventListener("click", async () => {
+	if (!caps.notification()) {
+		toast("Browser ini tidak mendukung Notification API.");
+		return;
+	}
+	if (caps.insecureFile()) {
+		toast(INSECURE_MESSAGE);
+	}
+	const permission = await requestNotifyPermission();
+	renderCaps();
+	if (permission === "granted") {
+		try {
+			new Notification("Focus Timer", { body: "Ini notifikasi percobaan." });
+			if (!caps.insecureFile()) toast("Notifikasi percobaan dikirim.");
+		} catch (e) {
+			toast("Notifikasi gagal ditampilkan di environment ini.");
+		}
+	} else if (permission === "denied") {
+		toast(DENIED_MESSAGE);
+	} else if (!caps.insecureFile()) {
+		toast("Izin notifikasi belum diberikan.");
+	}
+});
+
+$("devStopAlarm").addEventListener("click", () => {
+	stopAlarm();
+	toast("Alarm dihentikan.");
+});
+
+$("devResetSettings").addEventListener("click", () => {
+	try { localStorage.removeItem(STORAGE_KEY); } catch (e) { /* abaikan */ }
+	Object.assign(state, defaults);
+	stopAlarm();
+	resetTimer();
+	renderTheme();
+	renderToggles();
+	renderPresets();
+	renderAlarmSettings();
+	renderCounter();
+	renderCaps();
+	toast("Semua pengaturan dikembalikan ke default.");
+});
+
+/* ---------- Panel Device Capabilities ---------- */
+
+function permissionLabel() {
+	const permission = caps.notifPermission();
+	if (permission === "granted") return { text: "Diizinkan", tone: "ok" };
+	if (permission === "denied") return { text: "Diblokir", tone: "no" };
+	if (permission === "default") return { text: "Belum diminta", tone: "warn" };
+	return { text: "\u2014", tone: "no" };
+}
+
+function renderCaps() {
+	if (devPanel.hidden) return;
+	const yesNo = (ok) => (ok ? { text: "Ya", tone: "ok" } : { text: "Tidak", tone: "no" });
+	const installability = () => {
+		if (matchMedia("(display-mode: standalone)").matches) return { text: "Sudah terpasang", tone: "ok" };
+		if (pwaInstallable) return { text: "Bisa dipasang", tone: "ok" };
+		return { text: "Belum terdeteksi", tone: "warn" };
+	};
+
+	const rows = [
+		["Secure Context", yesNo(caps.secure())],
+		["Notification Support", yesNo(caps.notification())],
+		["Notification Permission", permissionLabel()],
+		["Vibration Support", yesNo(caps.vibration())],
+		["Audio Support", yesNo(caps.audio())],
+		["Wake Lock Support", yesNo(caps.wakeLock())],
+		["PWA Installability", installability()],
+	];
+
+	capsList.textContent = "";
+	for (const [label, badge] of rows) {
+		const li = document.createElement("li");
+		const name = document.createElement("span");
+		name.textContent = label;
+		const value = document.createElement("span");
+		value.className = "badge " + badge.tone;
+		value.textContent = badge.text;
+		li.append(name, value);
+		capsList.appendChild(li);
+	}
+}
+
+/* =====================================================
+   Shortcut keyboard
+   ===================================================== */
+window.addEventListener("keydown", (e) => {
+	if (e.metaKey || e.ctrlKey || e.altKey) return; // jangan bajak shortcut browser
+	const target = e.target;
+	if (target instanceof HTMLElement && target.matches("input, textarea, select")) return;
+
+	if (e.code === "Space") {
+		e.preventDefault(); // cegah scroll dan klik ganda pada tombol yang sedang fokus
+		primaryAction();
+	} else if (e.key === "r" || e.key === "R") {
+		resetTimer();
+	} else if (e.key === "d" || e.key === "D") {
+		toggleDevMode();
+	} else if (e.key === "ArrowUp") {
+		e.preventDefault();
+		bumpCounter(1);
+	} else if (e.key === "ArrowDown") {
+		e.preventDefault();
+		bumpCounter(-1);
+	}
+});
+
+/* =====================================================
+   PWA — manifest inline (tanpa file eksternal)
+   Catatan: service worker tidak bisa dibuat dari satu file
+   HTML (batasan keamanan browser), tetapi file ini sendiri
+   sudah berjalan 100% offline.
+   ===================================================== */
+(function installManifest() {
+	const icon =
+		"data:image/svg+xml," +
+		encodeURIComponent(
+			"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'>" +
+				"<rect width='100' height='100' rx='22' fill='#2783DE'/>" +
+				"<circle cx='50' cy='55' r='25' fill='none' stroke='white' stroke-width='8'/>" +
+				"<path d='M50 55 L50 38' stroke='white' stroke-width='8' stroke-linecap='round'/>" +
+				"<rect x='42' y='14' width='16' height='9' rx='4.5' fill='white'/>" +
+			"</svg>",
+		);
+
+	const manifest = {
+		name: "Focus Timer",
+		short_name: "Focus",
+		description: "Timer fokus dan counter manual yang cepat dan ringan.",
+		start_url: location.href,
+		display: "standalone",
+		background_color: "#F9F8F7",
+		theme_color: "#2783DE",
+		icons: [{ src: icon, sizes: "any", type: "image/svg+xml", purpose: "any" }],
+	};
+
+	const link = document.createElement("link");
+	link.rel = "manifest";
+	link.href =
+		"data:application/manifest+json;charset=utf-8," +
+		encodeURIComponent(JSON.stringify(manifest));
+	document.head.appendChild(link);
+})();
+
+/* =====================================================
+   Inisialisasi dari state tersimpan
+   ===================================================== */
+renderTheme();
+renderToggles();
+renderPresets();
+renderAlarmSettings();
+renderCounter();
+resetTimer();
+</script>
+</body>
+</html>
